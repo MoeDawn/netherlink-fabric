@@ -17,3 +17,6 @@ __pycache__/
 driver.log
 probe_run.log
 run-test-client/
+
+# IDE 的编译输出目录（丢的是 .class）——另两端的 .gitignore 都有
+bin/
