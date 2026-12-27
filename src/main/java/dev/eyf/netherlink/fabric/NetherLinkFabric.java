@@ -90,6 +90,7 @@ public class NetherLinkFabric implements ModInitializer {
             this.actionFlow = new ActionFlow(srv, itemTool);
             this.inspectFlow = new InspectFlow(srv);
             this.menuFlow = new MenuFlow(srv, actionFlow, itemTool, this::karmaOf,
+                    () -> wsClient != null && wsClient.isConnected(),
                     net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir()
                             .resolve("netherlink-menu-data.json"));
             applyMenuConfig(cfg);
@@ -503,7 +504,7 @@ public class NetherLinkFabric implements ModInitializer {
         });
     }
 
-    /** 某个玩家现在的好感；AstrBot 还没说过就是 null（菜单显示「还没同步」）。 */
+    /** 某个玩家现在的好感；AstrBot 还没说过就是 null（连着时菜单显示「还没同步」，没连上显示「未连接服务器无法查询」）。 */
     Integer karmaOf(String playerName) {
         if (playerName == null || playerName.isEmpty()) {
             return null;
