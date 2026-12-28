@@ -99,11 +99,23 @@ public class NetherLinkFabric implements ModInitializer {
             // AstrBot 侧在 ws_ports 只填裸端口时，就是靠这个上报名区分服务器
             // （见 main.py 的 `server_id = bound_id or reported`）。传常量的话
             // 多服会全部自称 "mc"，互相顶掉连接。Paper 端一直用的是配置。
-            wsClient = new AstrBotWsClient(LOGGER, mainThread,
-                    cfg.host, cfg.port, cfg.token, cfg.serverName);
-            wsClient.connect();
-            LOGGER.info("NetherLink(Fabric) 已启用，目标 AstrBot: {}:{}（唤醒词: {}，服务器标识: {}）",
-                    cfg.host, cfg.port, wakePrefixes, cfg.serverName);
+            // 地址怎么定在 WsAddress 里（三端逐字相同）：url 优先，没填才按 host / port 拼。
+            // 配置写错时**不连、不重试**，把原因明说在启动日志里。
+            java.util.List<String> hints = WsFailure.untouched(cfg.url, cfg.host, cfg.token, cfg.serverName);
+            for (String hint : hints) {
+                LOGGER.warn("NetherLink(Fabric) 配置提醒：{}", hint);
+            }
+            WsAddress.Result address = WsAddress.resolve(cfg.url, cfg.host, cfg.port);
+            if (address.valid()) {
+                wsClient = new AstrBotWsClient(LOGGER, mainThread,
+                        address.uri, cfg.token, cfg.serverName, hints);
+                wsClient.connect();
+                LOGGER.info("NetherLink(Fabric) 已启用，目标 AstrBot: {}（唤醒词: {}，服务器标识: {}）",
+                        address.uri, wakePrefixes, cfg.serverName);
+            } else {
+                LOGGER.error("NetherLink(Fabric): 配置无效（{}），不连接 AstrBot。"
+                        + "url 要以 ws:// 或 wss:// 开头，留空则按 host / port 连", address.error);
+            }
         });
 
         ServerLifecycleEvents.SERVER_STOPPING.register(srv -> {
