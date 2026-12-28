@@ -68,6 +68,8 @@ public class NetherLinkFabric implements ModInitializer {
     private InspectFlow inspectFlow;
     /** 本地菜单。 */
     private MenuFlow menuFlow;
+    /** 组队（本地队伍）。服务端起来后非 null。 */
+    private TeamFlow teamFlow;
     /** 物品基石（解析 id[组件] / 槽位 / 计数 / 合并）。 */
     private ItemTool itemTool;
 
@@ -95,6 +97,17 @@ public class NetherLinkFabric implements ModInitializer {
                             .resolve("netherlink-menu-data.json"));
             applyMenuConfig(cfg);
             this.menuFlow.loadData();     // 谁隐藏了自己的好感
+            // 组队（TeamFlow）：数据在 netherlink-team-data.json；记分板镜像只是给名字上色
+            this.teamFlow = new TeamFlow(srv, actionFlow, LOGGER,
+                    net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir()
+                            .resolve("netherlink-team-data.json"));
+            teamFlow.configure(cfg);
+            teamFlow.loadData();     // 队伍（netherlink-team-data.json）；顺手把队伍镜像到记分板，给成员名字上色
+            teamFlow.setLabel(menuFlow.config().itemTeam);
+            teamFlow.setMainMenu(menuFlow::openMainMenu);
+            if (teamFlow.enabled()) {
+                menuFlow.setTeamOpener(teamFlow::openTeamMenu);   // 功能关着就不显示「组队」按钮
+            }
             // ⚠️ serverName 必须传**配置里的**，不能传写死的常量 SERVER_NAME：
             // AstrBot 侧在 ws_ports 只填裸端口时，就是靠这个上报名区分服务器
             // （见 main.py 的 `server_id = bound_id or reported`）。传常量的话
@@ -119,6 +132,9 @@ public class NetherLinkFabric implements ModInitializer {
         });
 
         ServerLifecycleEvents.SERVER_STOPPING.register(srv -> {
+            if (teamFlow != null) {
+                teamFlow.clear();     // 撤掉记分板镜像，不留一服带颜色的名字
+            }
             if (wsClient != null) {
                 wsClient.shutdown();
             }
@@ -163,6 +179,9 @@ public class NetherLinkFabric implements ModInitializer {
             report("join", p.getScoreboardName());
             // 问一声好感：本地菜单要显示（AstrBot 答一条 karma_update）
             queryKarma(java.util.List.of(p.getScoreboardName()));
+            if (teamFlow != null) {
+                teamFlow.onJoin(p);
+            }
         });
         ServerPlayConnectionEvents.DISCONNECT.register((handler, srv) -> {
             // ⚠️ 用 handler.player 而不是「遍历找离线的玩家」：断开时玩家可能
@@ -170,6 +189,9 @@ public class NetherLinkFabric implements ModInitializer {
             ServerPlayer p = handler.player;
             if (menuFlow != null) {
                 menuFlow.onQuit(p);
+            }
+            if (teamFlow != null) {
+                teamFlow.onQuit(p);
             }
             karmaByName.remove(p.getScoreboardName().toLowerCase(java.util.Locale.ROOT));
             report("leave", p.getScoreboardName());
@@ -219,6 +241,9 @@ public class NetherLinkFabric implements ModInitializer {
             o.addProperty("message", deathMessage.getString());
             sendAsync(o);
         });
+        // 队内 PVP 关着时队员之间打不到（TeamFlow 按队伍数据判断）；其它伤害原样放行
+        ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) ->
+                !(entity instanceof ServerPlayer victim && teamFlow != null && teamFlow.blocksPvp(victim, source)));
     }
 
     // ------------------------------------------------------------------
@@ -547,6 +572,7 @@ public class NetherLinkFabric implements ModInitializer {
         if (!cfg.menuItemShowItem.isEmpty()) m.itemShowItem = cfg.menuItemShowItem;
         m.giftEnable = cfg.menuGiftEnable;
         if (!cfg.menuItemGift.isEmpty()) m.itemGift = cfg.menuItemGift;
+        if (!cfg.menuItemTeam.isEmpty()) m.itemTeam = cfg.menuItemTeam;
         m.cooldownSec = cfg.menuCooldownSec;
         m.playerPageSize = cfg.menuPlayerPageSize;
     }
