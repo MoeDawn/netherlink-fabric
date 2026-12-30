@@ -588,7 +588,6 @@ public class NetherLinkFabric implements ModInitializer {
         if (!cfg.menuItemAnvil.isEmpty()) m.itemAnvil = cfg.menuItemAnvil;
         m.anvilEnable = cfg.menuAnvilEnable;
         m.anvilCooldownSec = Math.max(0L, cfg.menuAnvilCooldown);
-        if (!cfg.menuItemWelfare.isEmpty()) m.itemWelfare = cfg.menuItemWelfare;
         m.foodEnable = cfg.menuFoodEnable;
         m.foodCooldownSec = Math.max(0L, cfg.menuFoodCooldown);
         m.bowEnable = cfg.menuBowEnable;
